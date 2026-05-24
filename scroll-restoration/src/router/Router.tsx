@@ -1,0 +1,43 @@
+import Layout from "@/components/Layout";
+import BasicListPage from "@/pages/BasicList/BasicListPage";
+import DefferedListPage from "@/pages/DefferedList/DefferedListPage";
+import HomePage from "@/pages/Home/HomePage";
+import InfiniteListPage from "@/pages/InfiniteList/InfiniteListPage";
+import ProductDetailPage from "@/pages/ProductDetail/ProductDetailPage";
+import VirtualizedListPage from "@/pages/VirtualizedList/VirtualizedListPage";
+import { createBrowserRouter } from "react-router-dom";
+
+const router = createBrowserRouter([
+    {
+        path: "/",
+        element: <Layout />,
+        children: [
+            {
+                index: true,
+                element: <HomePage />,
+            },
+            {
+                path: "basic",
+                element: <BasicListPage />,
+            },
+            {
+                path: "deffered",
+                element: <DefferedListPage />,
+            },
+            {
+                path: "infinite",
+                element: <InfiniteListPage />,
+            },
+            {
+                path: "virtualized",
+                element: <VirtualizedListPage />,
+            },
+            {
+                path: "products/:id",
+                element: <ProductDetailPage />,
+            },
+        ],
+    },
+]);
+
+export default router;
