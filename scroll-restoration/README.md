@@ -1,6 +1,6 @@
 # 스크롤 복원
 
-CSR 환경에서 목록에서 상세로 이동한 뒤 다시 돌아오는 흐름을 정리한다.
+CSR 환경에서 발생하는 스크롤 복원 관련 문제와 케이스 별 처리 방법에 대해 정리한다
 
 <br/>
 
@@ -8,7 +8,9 @@ CSR 환경에서 목록에서 상세로 이동한 뒤 다시 돌아오는 흐름
 
 사용자가 페이지를 떠났다가 다시 돌아왔을 때, **이전에 보고 있던 스크롤 위치를 자동으로 복구하는 기능**이다.
 
-전통적인 (MPA<i>\*</i>)에서는 브라우저가 직접 관리하므로, 스크롤 위치 역시 history entry 단위로 자동 저장 및 복원된다. <i>\*Multi-Page Application</i>
+전통적인 (MPA<i>\*</i>)에서는 브라우저가 직접 관리하므로, 스크롤 위치 역시 history entry 단위로 자동 저장 및 복원된다. <i>\*Multi-Page Application</i> [History.scrollRestoration - Web API | MDN](https://developer.mozilla.org/ko/docs/Web/API/History/scrollRestoration)
+
+<br/>
 
 **[예시]**
 
@@ -22,17 +24,15 @@ CSR 환경에서 목록에서 상세로 이동한 뒤 다시 돌아오는 흐름
     };
     ```
 
-2. 뒤로 가기(popstate) 발생 시 브라우저는 저장된 위치로 자동 이동한다.
+2. 뒤로 가기(popstate) 발생 시 브라우저는 저장된 위치로 자동 이동한다.  `window.scrollTo(savedX, savedY)`
 
-    `window.scrollTo(savedX, savedY)`
+   
 
-[History.scrollRestoration - Web API | MDN](https://developer.mozilla.org/ko/docs/Web/API/History/scrollRestoration)
+
 
 <br/>
 
 ### **SPA에서 어려운 이유?**
-
----
 
 - SPA는 실제 document navigation이 아니라 **`history.pushState()` 기반**의 **클라이언트 라우팅**을 사용한다. (≠ 실제 document 이동)
     - 이로 인해 하단으로 스크롤을 내린 상태에서 B 페이지로 이동했을 때, 스크롤 위치가 그대로인 현상 발생
@@ -47,13 +47,16 @@ CSR 환경에서 목록에서 상세로 이동한 뒤 다시 돌아오는 흐름
 
 [프론트엔드 개발자를 위한 5가지 스크롤 복구 시나리오와 실전 코드 팁](https://oliveyoung.tech/2025-07-30/scroll-restoration/)을 참고하여, 케이스 별 스크롤 복구 구현 방식을 테스트해 보았다.
 
+<br/> <br/>
+
+
 ### 1️⃣ 정적인 데이터 상황
 
 페이지로 돌아왔을 때, DOM 높이가 즉시 복구되므로 **저장된 scrollY로 스크롤 위치를 바로 이동**시키면 된다.
 
 navigation 전/후를 감지하여 스크롤 위치 저장 및 복원을 처리해 주어야 한다. 하지만, React Router는 공식적으로 이러한 콜백 및 리스너를 대신 [`<ScrollRestoration />`](https://reactrouter.com/api/components/ScrollRestoration) 컴포넌트를 제공한다.
 
-🔥 이를 직접 구현하려면 <b>라우팅 전/후를 감지</b>할 수 있어야 하는데, React Router에서는 이를 공식 제공하지 않는다! 따라서, 일반적 복구 시나리오는 제공되는 컴포넌트를 사용하였다.
+> 🔥 직접 구현하려면 <b>라우팅 전/후를 감지</b>할 수 있어야 하는데, React Router에서는 이를 공식 제공하지 않는다! 따라서, 일반적 복구 시나리오는 제공되는 컴포넌트를 사용하였다.
 
 <br/>
 
@@ -74,7 +77,7 @@ navigation 전/후를 감지하여 스크롤 위치 저장 및 복원을 처리�
     - SSR/framework 환경에서는 hydration 전에 sessionStorage에 저장된 위치를 복원하기 위한 inline script 주입
 - [useScrollRestoration()](https://github.com/remix-run/react-router/blob/abcabd593fb8abe5c30bd42d95489fd9df2ef243/packages/react-router/lib/dom/lib.tsx#L3079)
     - 브라우저 기본 복원 설정 off, pagehide 시점에 스크롤 위치를 세션 스토리지와 동기화 등
-- [**startNavigation()**](https://github.com/remix-run/react-router/blob/abcabd593fb8abe5c30bd42d95489fd9df2ef243/packages/react-router/lib/router/router.ts#L1854) - 화면 이동 시 스크롤 위치 저장
+- [startNavigation()*(https://github.com/remix-run/react-router/blob/abcabd593fb8abe5c30bd42d95489fd9df2ef243/packages/react-router/lib/router/router.ts#L1854) - 화면 이동 시 스크롤 위치 저장
 
 <br/>
 
@@ -89,7 +92,7 @@ navigation 전/후를 감지하여 스크롤 위치 저장 및 복원을 처리�
 - **useBlocker()** 로 블락킹되는 시점을 **라우팅 전**으로, **useLocation()** 으로 변경됨을 **라우팅 후**로 확인하는 방식이다.
 - Tanstack Router에서는 beforeLoad, onRendered 같은 훅을 제공하기 때문에 더 깔끔하게 구현할 수 있을 것 같다 ㅠ
 
-<br/>
+<br/> <br/>
 
 **[CASE 1] - Lazy Load 등으로 데이터가 늦게 로드되는 경우** ([DefferedListPage.tsx](./src/pages/DefferedList/DefferedListPage.tsx))
 
@@ -103,12 +106,11 @@ await setSkeleton();
 dynamicScrollManager.restoreByScrollY(locationKey);
 ```
 
-<br/>
+<br/> <br/>
 
 **[CASE 2] - 무한 스크롤** ([InfiniteListPage.tsx](./src/pages/InfiniteList/InfiniteListPage.tsx))
 
-: 무한 스크롤에서는 복원하려는 상품이 있는 page 데이터를 먼저 조회해야 DOM에서 앵커 혹은 스크롤 위치로 이동시킬 수 있다.
-
+: 무한 스크롤에서는 복원하려는 상품이 있는 page 데이터를 먼저 조회해야 DOM에서 앵커 혹은 스크롤 위치로 이동시킬 수 있다.  
 구현 방법은 이렇게 세 가지가 있을 것 같다.
 
 |                                                  | 설명                                                                                       | 단점                                                                                                                           |
@@ -118,6 +120,7 @@ dynamicScrollManager.restoreByScrollY(locationKey);
 | 3. Query cache 자체를 저장 ✅                    | pages + pageParams + anchor 모든 정보를 보관한 후, 이를 query cache로 넣어 한번에 복원     | scroll manager가 서버 상태까지 들고 있게 되어 책임이 커짐 (session storage 까지 저장 시 과도한 메모리 사용 가능성)             |
 
 ```typescript
+/** 3. Query cache 자체를 저장 ✅  */
 // 1. meta 정보로 Query Cache 데이터 복원
 const snapshot = dynamicScrollManager.getSnapshot(location.key);
 
@@ -131,10 +134,7 @@ await nextFrame();
 dynamicScrollManager.restoreByAnchor(locationKey);
 ```
 
-빠르게 복원되는 대신, scroll manager가 서버 상태 일부까지 들고 있게 된다.  
-실제 서비스라면 데이터 크기, stale 정책, persist 위치를 같이 고민해야 할 것 같다.
-
-<br/>
+<br/>  <br/> 
 
 ### 3️⃣ 리스트 가상화 상황
 
@@ -165,57 +165,8 @@ const rowVirtualizer = useWindowVirtualizer({
 });
 ```
 
-query cache와 virtualizer 측정 cache를 같이 복원해야 해서 제일 복잡하다.  
-대신 이전에 로드했던 page와 virtual 위치를 거의 바로 재구성할 수 있다.
+<br/> <br/>
 
-> 스크롤 복원은 공통화보다는 케이스 별로 저장해야 할 정보, 복원 시점 등이 달라 완벽한 구현은 어려웠다. 올리브영 테크 블로그의 이야기처럼 '스크롤 복구을 완벽하게 하기 보다는, 사용자가 불편함을 느끼지 않을 정도의 적절한 수준을 목표로 하는 것이 현실적인 접근'일 것 같다.
-
-<br/>
-<br/>
-
-## 기타
-
-### 기술 스택
-
-| 기술             | 선택 이유                                                       |
-| ---------------- | --------------------------------------------------------------- |
-| Vite + React     | CSR 환경에서 스크롤 복원 문제를 직접 관찰하기 좋음              |
-| React Router DOM | 목록/상세/뒤로가기 흐름을 단순하게 구성하기 좋음                |
-| TanStack Query   | 무한 스크롤과 캐시 상태를 테스트하기 좋음                       |
-| TanStack Virtual | 가상 리스트에서 측정 cache와 scroll offset 복원을 실험하기 좋음 |
-| Tailwind CSS     | 빠르게 실험 UI를 구성하기 좋음                                  |
-| 내부 mock API    | 네트워크 의존 없이 로딩 지연과 pagination을 제어하기 좋음       |
-
-<br/>
-
-### 프로젝트 세팅 내용
-
-#### 페이지 구성
-
-| 페이지                  | 역할                                                            |
-| ----------------------- | --------------------------------------------------------------- |
-| `/`                     | 다섯 가지 실험 케이스로 이동하는 홈                             |
-| `/basic`                | 100개 상품을 한번에 조회하는 일반 목록 화면                     |
-| `/deffered`             | 1초 후 100개 상품을 한번에 조회하는 데이터가 늦게 로딩되는 화면 |
-| `/infinite`             | 무한 스크롤 방식으로 목록을 조회하는 화면                       |
-| `/virtualized`          | 10,000개 대량 데이터를 리스트 가상화한 환경                     |
-| `/infinite-virtualized` | 10,000개 대량 데이터를 리스트 가상화 + 무한 스크롤 화면         |
-| `/products/:id`         | 상세 페이지. `Back` 또는 브라우저 뒤로가기 테스트용             |
-
-#### Mock data 구성
-
-- [mockProducts.ts](./src/data/mockProducts.ts)
-- [productApi.ts](./src/api/productApi.ts)
-
-```json
-{
-    "id": "product-1",
-    "name": "수분 진정 세럼 1",
-    "brand": "Round Lab",
-    "price": 9000,
-    "rating": 3.6,
-    "thumbnailUrl": "https://picsum.photos/seed/scroll-product-1/240/240",
-    "description": "CSR 목록에서 상세로 이동한 뒤 다시 돌아오는 흐름을 테스트하기 위한 mock 상품입니다.",
-    "category": "스킨케어"
-}
-```
+### 결론
+스크롤 복원은 공통화가 어려울 것 같다... 케이스 별로 저장해야 할 정보, 복원 시점 등이 달라 완벽한 구현은 어려웠다 ㅠㅠ <br/>
+올리브영 테크 블로그의 이야기처럼 '스크롤 복구을 완벽하게 하기 보다는, 사용자가 불편함을 느끼지 않을 정도의 적절한 수준을 목표로 하는 것이 현실적인 접근'일 것 같다.
