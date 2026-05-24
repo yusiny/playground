@@ -6,6 +6,7 @@ const navItems = [
     { to: "/deffered", label: "Deffered" },
     { to: "/infinite", label: "Infinite" },
     { to: "/virtualized", label: "Virtualized" },
+    { to: "/infinite-virtualized", label: "Infinite Virtualized" },
 ];
 
 export default function Layout() {
@@ -22,7 +23,7 @@ export default function Layout() {
                         Scroll Restoration
                     </Link>
 
-                    <nav className="flex items-center gap-1">
+                    <nav className="flex flex-wrap items-center justify-end gap-1">
                         {navItems.map((item) => (
                             <NavLink
                                 className={({ isActive }) =>

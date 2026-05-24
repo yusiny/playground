@@ -21,6 +21,11 @@ const cases = [
         title: "Virtualized List",
         description: "가상 리스트 환경을 확인합니다.",
     },
+    {
+        to: "/infinite-virtualized",
+        title: "Infinite Virtualized List",
+        description: "무한 로딩과 가상 리스트 조합을 확인합니다.",
+    },
 ];
 
 export default function HomePage() {
@@ -39,7 +44,7 @@ export default function HomePage() {
                 </p>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                 {cases.map((item) => (
                     <Link
                         className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500"

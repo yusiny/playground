@@ -3,6 +3,7 @@ import BasicListPage from "@/pages/BasicList/BasicListPage";
 import DefferedListPage from "@/pages/DefferedList/DefferedListPage";
 import HomePage from "@/pages/Home/HomePage";
 import InfiniteListPage from "@/pages/InfiniteList/InfiniteListPage";
+import InfiniteVirtualizedListPage from "@/pages/InfiniteVirtualizedList/InfiniteVirtualizedListPage";
 import ProductDetailPage from "@/pages/ProductDetail/ProductDetailPage";
 import VirtualizedListPage from "@/pages/VirtualizedList/VirtualizedListPage";
 import { createBrowserRouter, useMatches } from "react-router-dom";
@@ -33,6 +34,11 @@ const router = createBrowserRouter([
             {
                 path: "virtualized",
                 element: <VirtualizedListPage />,
+                handle: { scrollRestoration: false },
+            },
+            {
+                path: "infinite-virtualized",
+                element: <InfiniteVirtualizedListPage />,
                 handle: { scrollRestoration: false },
             },
             {
