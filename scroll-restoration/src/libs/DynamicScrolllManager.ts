@@ -72,9 +72,7 @@ class DynamicScrollManager {
         const snapshot = this.snapshots.get(pageKey);
         if (!snapshot) return false;
 
-        const anchor = document.querySelector<HTMLElement>(
-            `[${SCROLL_ANCHOR_ATTRIBUTE}="${CSS.escape(snapshot.anchorId)}"]`,
-        );
+        const anchor = this.findAnchor(snapshot.anchorId);
         if (anchor) {
             anchor.scrollIntoView({ block: "start" });
             window.scrollBy(0, -snapshot.anchorOffset);
@@ -86,6 +84,19 @@ class DynamicScrollManager {
             );
             return false;
         }
+    }
+
+    hasAnchor(pageKey: string) {
+        const snapshot = this.snapshots.get(pageKey);
+        if (!snapshot) return false;
+
+        return Boolean(this.findAnchor(snapshot.anchorId));
+    }
+
+    private findAnchor(anchorId: string) {
+        return document.querySelector<HTMLElement>(
+            `[${SCROLL_ANCHOR_ATTRIBUTE}="${CSS.escape(anchorId)}"]`,
+        );
     }
 
     private findFirstVisibleItem() {
