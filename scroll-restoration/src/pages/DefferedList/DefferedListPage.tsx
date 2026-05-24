@@ -1,12 +1,56 @@
-import ProductCard, { ProductSkeleton } from "@/components/ProductCard";
+import ProductCard, {
+    FALLBACK_SKELETON_ITEM_HEIGHT,
+    FALLBACK_SKELETON_ITEM_SIZE,
+    ProductSkeleton,
+} from "@/components/ProductCard";
 import { mockProducts as _mockProducts } from "@/data/mockProducts";
+import useRouteCallback from "@/hooks/useRouteCallback";
+import {
+    dynamicScrollManager,
+    getScrollAnchorProps,
+    nextFrame,
+} from "@/libs/DynamicScrolllManager";
 import { Product } from "@/types/product";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const mockProducts = _mockProducts.slice(0, 100);
 
 export default function DefferedListPage() {
+    const locationKeyRef = useRef<string | null>(null);
     const [products, setProducts] = useState<Product[] | null>(null);
+
+    const [skeletonCount, setSkeletonCount] = useState(() =>
+        Math.ceil(window.innerHeight / FALLBACK_SKELETON_ITEM_SIZE),
+    );
+
+    useRouteCallback({
+        enabled: true,
+        onRouteLeave(locationKey) {
+            dynamicScrollManager.save(locationKey);
+        },
+        onEnter: async (locationKey) => {
+            const snapshot = dynamicScrollManager.getSnapshot(locationKey);
+            locationKeyRef.current = locationKey;
+
+            if (!snapshot) {
+                console.log("[CASE 1]: 최상단 위치로 스크롤");
+                window.scrollTo(0, 0);
+                return;
+            }
+
+            console.log("[CASE 2]: 스냅샷으로 스크롤");
+
+            // 1. skeleton 생성
+            const minHeight = window.innerHeight + snapshot.scrollY;
+            setSkeletonCount(
+                Math.ceil(minHeight / FALLBACK_SKELETON_ITEM_HEIGHT),
+            );
+            await nextFrame();
+
+            // 2. skeleton으로 공간 확보 후 복구
+            dynamicScrollManager.restoreByScrollY(locationKey);
+        },
+    });
 
     useEffect(() => {
         const timerId = setTimeout(async () => {
@@ -37,7 +81,7 @@ export default function DefferedListPage() {
                         aria-label="상품 목록 로딩 중"
                         className="grid gap-3"
                     >
-                        {Array.from({ length: 10 }, (_, index) => (
+                        {Array.from({ length: skeletonCount }, (_, index) => (
                             <div key={index}>
                                 <ProductSkeleton />
                             </div>
@@ -45,7 +89,10 @@ export default function DefferedListPage() {
                     </div>
                 ) : (
                     products.map((product, index) => (
-                        <div key={product.id}>
+                        <div
+                            key={product.id}
+                            {...getScrollAnchorProps(product.id)}
+                        >
                             <ProductCard index={index} product={product} />
                         </div>
                     ))

@@ -23,6 +23,7 @@ const router = createBrowserRouter([
             {
                 path: "deffered",
                 element: <DefferedListPage />,
+                handle: { scrollRestoration: false },
             },
             {
                 path: "infinite",
