@@ -1,7 +1,8 @@
-export type DynamicScrollSnapshot = {
+export type DynamicScrollSnapshot<TMeta = unknown> = {
     anchorId: string;
     anchorOffset: number;
     scrollY: number;
+    meta?: TMeta;
 };
 
 const SCROLL_ANCHOR_ATTRIBUTE = "data-scroll-anchor-id";
@@ -26,11 +27,13 @@ export const getScrollAnchorProps = (anchorId: string | number) => ({
 class DynamicScrollManager {
     private snapshots = new Map<string, DynamicScrollSnapshot>();
 
-    getSnapshot(pageKey: string) {
-        return this.snapshots.get(pageKey);
+    getSnapshot<TMeta>(pageKey: string) {
+        return this.snapshots.get(pageKey) as
+            | DynamicScrollSnapshot<TMeta>
+            | undefined;
     }
 
-    save(pageKey: string) {
+    save<TMeta>(pageKey: string, meta?: TMeta) {
         const anchor = this.findFirstVisibleItem();
         if (!anchor) {
             console.error(
@@ -51,6 +54,7 @@ class DynamicScrollManager {
             anchorId,
             anchorOffset: anchor.getBoundingClientRect().top,
             scrollY: window.scrollY,
+            meta,
         });
 
         console.log("📸 save", this.snapshots);

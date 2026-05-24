@@ -1,13 +1,27 @@
 import { fetchProducts } from "@/api/productApi";
 import ProductCard from "@/components/ProductCard";
+import Spinner from "@/components/Spinner";
 import { useIntersectionObserver } from "@/hooks/useIntersectionObserver";
+import useRouteCallback from "@/hooks/useRouteCallback";
+import {
+    dynamicScrollManager,
+    getScrollAnchorProps,
+    nextFrame,
+} from "@/libs/DynamicScrolllManager";
 import { PRODUCT_KEYS } from "@/queries/queryKeys";
+
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 const PAGE_SIZE = 20;
 
+type InfiniteScrollMeta = {
+    pageParams: number[];
+};
+
 export default function InfiniteListPage() {
+    const [isRestoring, setIsRestoring] = useState(false);
+
     const query = useInfiniteQuery({
         queryKey: PRODUCT_KEYS.list({ type: "infinite", limit: PAGE_SIZE }),
         queryFn: ({ pageParam }) =>
@@ -15,7 +29,73 @@ export default function InfiniteListPage() {
         initialPageParam: 1,
         getNextPageParam: (lastPage) =>
             lastPage.hasNextPage ? lastPage.page + 1 : undefined,
+        gcTime: 0, // 스크롤 복원 테스트 용
     });
+
+    /**
+     * 1. 데이터 먼저 복구 후 anchor 복원 ✅
+     * 필요한 pages fetch 동안 DOM 렌더 대기 & anchor 기준 scroll 복원하는 방식
+     * (단점) fetch 동안 대기하는 동안 UX가 어색함
+     *
+     * 2. skeleton으로 scrollY 먼저 복원 후 anchor 보정
+     * skeleton으로 높이 확보 &  scrollY로 먼저 이동 -> 필요한 pages fetch & anchor 기준 최종 보정
+     * (단점) 1보다는 UX가 낫긴 하지만 동일하게 이전 페이지 돌아왔음에도 로딩 마주함 & 실제 페치 후 미세 이동으로 튀는 것처럼 느껴질 수 있음
+     *
+     * 3. Query cache 자체를 저장
+     * pages + pageParams + anchor 모든 정보를 보관한 후, 이를 initialData로 넣어 한번에 복원
+     * (단점) scroll manager가 서버 상태까지 들고 있게 되어 책임이 커짐 (session storage 까지 저장 시 과도한 메모리 사용 가능성)
+     */
+    useRouteCallback({
+        enabled: true,
+        onRouteLeave(locationKey) {
+            const meta = {
+                pageParams: (query.data?.pageParams ?? []) as number[],
+            } satisfies InfiniteScrollMeta;
+
+            dynamicScrollManager.save<InfiniteScrollMeta>(locationKey, meta);
+        },
+        onEnter: async (locationKey) => {
+            const snapshot =
+                dynamicScrollManager.getSnapshot<InfiniteScrollMeta>(
+                    locationKey,
+                );
+
+            if (!snapshot) {
+                console.log("[CASE 1]: 최상단 위치로 스크롤");
+                window.scrollTo(0, 0);
+                return;
+            }
+
+            setIsRestoring(true);
+
+            console.log("[CASE 2]: 스냅샷으로 스크롤");
+            try {
+                // 1. meta 정보로 해당 위치까지 데이터 조회
+                await fetchUntilSnapshot(snapshot.meta?.pageParams.length ?? 1);
+                await nextFrame();
+
+                // 2. DOM 렌더링 후 앵커 기반 스크롤 복원
+                dynamicScrollManager.restoreByAnchor(locationKey);
+            } finally {
+                setIsRestoring(false);
+            }
+        },
+    });
+
+    const fetchUntilSnapshot = useCallback(
+        async (requiredPageCount: number) => {
+            const currentPageCount = query.data?.pages.length ?? 0;
+            const missingPageCount = Math.max(
+                requiredPageCount - currentPageCount,
+                0,
+            );
+
+            for (let index = 0; index < missingPageCount; index += 1) {
+                await query.fetchNextPage();
+            }
+        },
+        [query],
+    );
 
     const products = useMemo(
         () => query.data?.pages.flatMap((page) => page.items) ?? [],
@@ -29,7 +109,7 @@ export default function InfiniteListPage() {
     }, [query]);
 
     const sentinelRef = useIntersectionObserver<HTMLDivElement>({
-        enabled: query.hasNextPage && !query.isFetchingNextPage,
+        enabled: !isRestoring && query.hasNextPage && !query.isFetchingNextPage,
         onIntersect: loadMore,
     });
 
@@ -53,7 +133,7 @@ export default function InfiniteListPage() {
 
             <div className="grid gap-3">
                 {products.map((product, index) => (
-                    <div key={product.id}>
+                    <div key={product.id} {...getScrollAnchorProps(product.id)}>
                         <ProductCard index={index} product={product} />
                     </div>
                 ))}
@@ -69,6 +149,12 @@ export default function InfiniteListPage() {
                       ? "Scroll to load more"
                       : "No more products"}
             </div>
+
+            {isRestoring && (
+                <div className="flex items-center justify-center z-40 bg-black/30 absolute left-0 right-0 top-0 bottom-0">
+                    <Spinner />
+                </div>
+            )}
         </section>
     );
 }

@@ -28,6 +28,7 @@ const router = createBrowserRouter([
             {
                 path: "infinite",
                 element: <InfiniteListPage />,
+                handle: { scrollRestoration: false },
             },
             {
                 path: "virtualized",
