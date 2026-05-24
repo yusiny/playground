@@ -1,9 +1,21 @@
 import ProductCard from "@/components/ProductCard";
 import { mockProducts } from "@/data/mockProducts";
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useRef, useState } from "react";
+import useRouteCallback from "@/hooks/useRouteCallback";
+import {
+    dynamicScrollManager,
+    getScrollAnchorProps,
+} from "@/libs/DynamicScrolllManager";
+import { useWindowVirtualizer, VirtualItem } from "@tanstack/react-virtual";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+
+type VirtualizedScrollMeta = {
+    scrollOffset: number | null;
+    measurements: VirtualItem[];
+};
 
 export default function VirtualizedListPage() {
+    const location = useLocation();
     const listRef = useRef<HTMLDivElement | null>(null);
     const [scrollMargin, setScrollMargin] = useState(0);
 
@@ -24,14 +36,44 @@ export default function VirtualizedListPage() {
         };
     }, []);
 
+    // 이전 snapshot 복원
+    // [참고] https://tanstack.com/virtual/latest/docs/api/virtualizer#initialmeasurementscache
+    const initialSnapshot = useMemo(() => {
+        const snapshot =
+            dynamicScrollManager.getSnapshot<VirtualizedScrollMeta>(
+                location.key,
+            );
+
+        if (snapshot) console.log("[CASE 2]: 스냅샷으로 스크롤");
+        return snapshot;
+    }, [location.key]);
+
     const rowVirtualizer = useWindowVirtualizer({
         count: mockProducts.length,
         estimateSize: () => 148,
         overscan: 2,
         scrollMargin,
+        initialOffset: initialSnapshot?.scrollY,
+        initialMeasurementsCache: initialSnapshot?.meta?.measurements,
     });
 
     const virtualItems = rowVirtualizer.getVirtualItems();
+
+    useRouteCallback({
+        enabled: true,
+        onRouteLeave(locationKey) {
+            dynamicScrollManager.save<VirtualizedScrollMeta>(locationKey, {
+                scrollOffset: rowVirtualizer.scrollOffset,
+                measurements: rowVirtualizer.takeSnapshot(),
+            });
+        },
+        onEnter: (locationKey) => {
+            if (!dynamicScrollManager.getSnapshot(locationKey)) {
+                console.log("[CASE 1]: 최상단 위치로 스크롤");
+                window.scrollTo(0, 0);
+            }
+        },
+    });
 
     return (
         <section>
@@ -57,6 +99,7 @@ export default function VirtualizedListPage() {
                             <div
                                 className="absolute left-0 top-0 w-full py-2"
                                 data-index={virtualItem.index}
+                                {...getScrollAnchorProps(product.id)}
                                 key={virtualItem.key}
                                 ref={rowVirtualizer.measureElement}
                                 style={{

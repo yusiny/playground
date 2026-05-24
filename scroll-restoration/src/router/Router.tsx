@@ -33,6 +33,7 @@ const router = createBrowserRouter([
             {
                 path: "virtualized",
                 element: <VirtualizedListPage />,
+                handle: { scrollRestoration: false },
             },
             {
                 path: "products/:id",
