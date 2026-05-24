@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+html {
+    scroll-behavior: auto;
+}
+
+body {
+    margin: 0;
+}

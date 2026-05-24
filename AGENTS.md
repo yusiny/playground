@@ -20,7 +20,46 @@ production/
   next-rendering-strategies/
 ```
 
-프로젝트 이름은 학습 주제가 드러나도록 kebab-case로 작성합니다.
+프로젝트 이름은 학습 주제가 드러나도록 kebab-case로 작성합니다. 이름은 핵심 주제만 담고 `-playground` postfix는 붙이지 않습니다.
+
+예시:
+
+```text
+scroll-restoration
+react-router-practice
+next-rendering-strategies
+```
+
+## 기본 폴더 구조
+
+프로젝트는 기본적으로 아래 구조를 따릅니다.
+
+```text
+src/
+  pages/
+  components/
+  hooks/
+  api/
+  data/
+  types/
+  queries/
+  router/
+  styles/
+```
+
+각 페이지는 `pages` 하위에 페이지별 폴더를 만들고, 그 안에 페이지 컴포넌트를 둡니다.
+
+예시:
+
+```text
+src/pages/
+  Home/
+    HomePage.tsx
+  BasicList/
+    BasicListPage.tsx
+  InfiniteList/
+    InfiniteListPage.tsx
+```
 
 ## 프로젝트 계획
 
@@ -54,7 +93,7 @@ production/
 
 ### 스타일링
 
-- 빠른 UI 실험, 반응형 레이아웃, 디자인 토큰 학습: Tailwind CSS를 우선 고려합니다.
+- 빠른 UI 실험, 반응형 레이아웃, 디자인 토큰 학습: Tailwind CSS를 사용합니다.
 - 스타일링 컴포넌트 라이브러리가 필요하면 shadcn/ui, Chakra UI 등 최소한의 UI 라이브러리를 설치할 수 있습니다.
 - UI 라이브러리는 요청이 있거나 학습 목표, 접근성, 생산성에 직접 도움이 될 때만 추가합니다. 간단한 Spinner, Divider 컴포넌트는 직접 구현합니다.
 
@@ -64,6 +103,22 @@ production/
 - 서버 상태, 캐싱, pagination, optimistic update 학습: TanStack Query를 사용합니다.
 - 클라이언트 전역 상태 학습: Zustand, Jotai, Redux Toolkit 중 학습 목표에 맞는 것을 선택합니다.
 - form 학습: React Hook Form, Zod 등을 필요에 따라 조합합니다.
+
+TanStack Query를 사용할 경우 queryKey는 `src/queries/queryKeys.ts`에서 상수 팩토리 형태로 관리합니다.
+
+예시:
+
+```ts
+const PRODUCT_KEYS = {
+    all: ["products"] as const,
+
+    lists: () => [...PRODUCT_KEYS.all, "list"] as const,
+    list: (filters: object) => [...PRODUCT_KEYS.lists(), { filters }] as const,
+
+    details: () => [...PRODUCT_KEYS.all, "detail"] as const,
+    detail: (id: string) => [...PRODUCT_KEYS.details(), id] as const,
+};
+```
 
 ## 데이터 사용 원칙
 
@@ -81,6 +136,7 @@ production/
 - 로딩, 에러, 빈 상태, 모바일 레이아웃처럼 사용자가 실제로 마주치는 상태를 함께 구현합니다.
 - 접근성 기본값을 지킵니다: semantic HTML, label, focus state, keyboard interaction을 확인합니다.
 - 외부 라이브러리를 추가할 때는 README에 사용 이유와 대안을 간단히 기록합니다.
+- 새 프로젝트를 만들 때는 `.gitignore`를 포함합니다. 기본 항목은 `node_modules`, `dist`, `.env*`, 로그 파일, `.DS_Store`, IDE 설정 파일입니다.
 
 ## README 작성 원칙
 
@@ -95,5 +151,19 @@ production/
 
 ### 프로젝트 세팅 내용
 
-(mock API 구성, 페이지 별 정보 등)
+#### 페이지 구성
+
+(페이지별 역할을 표로 정리)
+
+#### Mock data 구성
+
+- mock data 파일 위치 링크
+- API 파일 위치 링크
+- 데이터 shape 예시를 JSON 코드 블록으로 작성
 ```
+
+## 커밋 메시지 규칙
+
+- AI가 만드는 커밋 제목은 항상 `🤖` 아이콘으로 시작합니다.
+- 커밋 메시지는 제목과 본문 모두 한글로 작성합니다.
+- 변경 내용에 대한 추가 설명이 필요한 경우, 본문에 변경한 이유를 bullet point로 작성합니다.

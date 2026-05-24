@@ -59,7 +59,7 @@ items.slice(start, end - 1);
 
 : 각 아이템의 높이를 구하여 offset 형식으로 저장한 후, binary search 방식으로 start/end index를 탐색해야 한다.
 
-- 각 Row가 마운트된 후, 높이를 저장해야 한다. ([MeasuredDiv.tsx](./src/components/MeasuredDiv.tsx.tsx))
+- 각 Row가 마운트된 후, 높이를 저장해야 한다. ([MeasuredDiv.tsx](./src/components/MeasuredDiv.tsx))
 
     ```typescript
     const [heights, setHeights] = new Map();
