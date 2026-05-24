@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useRouteHandle } from "@/router/Router";
+import { Link, NavLink, Outlet, ScrollRestoration } from "react-router-dom";
 
 const navItems = [
     { to: "/basic", label: "Basic" },
@@ -8,8 +9,13 @@ const navItems = [
 ];
 
 export default function Layout() {
+    const meta = useRouteHandle();
+    const isDefaultScrollRestoration = meta?.scrollRestoration ?? true;
+
     return (
         <div className="min-h-screen bg-slate-50 text-slate-950">
+            {isDefaultScrollRestoration ? <ScrollRestoration /> : null}
+
             <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
                 <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
                     <Link className="text-base font-bold" to="/">

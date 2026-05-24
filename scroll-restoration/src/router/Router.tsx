@@ -5,7 +5,7 @@ import HomePage from "@/pages/Home/HomePage";
 import InfiniteListPage from "@/pages/InfiniteList/InfiniteListPage";
 import ProductDetailPage from "@/pages/ProductDetail/ProductDetailPage";
 import VirtualizedListPage from "@/pages/VirtualizedList/VirtualizedListPage";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, useMatches } from "react-router-dom";
 
 const router = createBrowserRouter([
     {
@@ -41,3 +41,12 @@ const router = createBrowserRouter([
 ]);
 
 export default router;
+
+export type RouteHandle = {
+    scrollRestoration?: boolean;
+};
+
+export function useRouteHandle() {
+    const matches = useMatches();
+    return matches.at(-1)?.handle as RouteHandle | undefined;
+}
