@@ -112,7 +112,85 @@ items.slice(start, end - 1);
 
 > **CASE 3️⃣** - 스크롤 복원과 결합해야 하는 경우
 
-_// TODO : CSR의 스크롤 복원을 정리한 후에 고민할 예정_
+: 일반적인 스크롤 복원과 달리 scrollY, anchor이 아니라 가상화된 아이템 기준으로 복원해야 한다.
+
+기본적인 원리는 `scrollOffset`과 `measurements`를 스냅샷으로 저장하고, 이를 기준으로 스크롤 위치를 복원하는 것이다.
+
+```typescript
+type Snapshot = {
+    scrollTop: number;
+    anchorIndex: number;
+    anchorOffset: number;
+    measuredHeights: Record<number, number>;
+};
+
+// 1. 스냅샷 저장
+function saveSnapshot() {
+    const scrollTop = container.scrollTop;
+    const visibleItems = getVisibleItems();
+
+    const firstVisibleItem = visibleItems[0];
+
+    return {
+        scrollTop,
+        anchorIndex: firstVisibleItem.index,
+        anchorOffset: firstVisibleItem.top - scrollTop,
+        measuredHeights,
+    };
+}
+
+// 2. 스냅샷 복원
+function restoreSnapshot({ measuredHeights }: Snapshot) {
+    const offsets = [0];
+    for (let index = 0; index < count; index++) {
+        const itemHeight = measuredHeights[index] ?? estimatedHeight;
+        offsets[index + 1] = offsets[index] + itemHeight + gap;
+    }
+
+    container.scrollTop = offsets[snapshot.anchorIndex] - snapshot.anchorOffset;
+}
+```
+
+리스트 가상화를 제공하는 라이브러리들은 이를 위한 snapshot 조회와 restore 기능을 제공한다.
+
+- Tanstack Virtual ([공식문서](https://tanstack.com/virtual/latest/docs/api/virtualizer#initialmeasurementscache))
+
+    ```typescript
+    // 1. 스냅샷 저장
+    function saveSnapshot() {
+        scrollManager.save(locationKey, {
+            scrollOffset: rowVirtualizer.scrollOffset,
+            measurements: rowVirtualizer.takeSnapshot(),
+        });
+    }
+
+    // 2. 스냅샷 복원
+    useWindowVirtualizer({
+        initialOffset: snapshot.scrollOffset,
+        initialMeasurementsCache: snapshot.measurements,
+    });
+    ```
+
+- Virtuso ([공식문서](https://virtuoso.dev/react-virtuoso/api-reference/virtuoso/#restorestatefrom-statesnapshot))
+
+    ```tsx
+    // 1. 스냅샷 저장
+    function saveSnapshot() {
+        virtuosoRef.current?.getState((state) => {
+            scrollManager.save(locationKey, {
+                virtuosoState: state,
+            });
+        });
+    }
+
+    // 2. 스냅샷 복원
+    <Virtuoso
+        ref={virtuosoRef}
+        data={items}
+        restoreStateFrom={snapshot?.meta?.virtuosoState}
+        itemContent={(index, item) => <ProductCard product={item} />}
+    />;
+    ```
 
 <br/><br/>
 
@@ -151,30 +229,62 @@ const rowHeight = itemHeight + gap;
 
 > 무한 스크롤과 어떻게 결합할 수 있을까?
 
-- 스크롤과 가상 리스트의 관심사 분리를 위해 기존에 사용하던 `useInfiniteScroll` 훅을 그대로 사용했다.
+(1) 끝에 도달했음을 어떻게 확인할까?
 
-```typescript
-useInfiniteScroll({
-    ref: scrollRef,
-    disabled: !hasNextPage,
-    onLoadMore: loadMore,
-});
-```
+- 일반 리스트에서는 `useInfiniteScroll` 훅이나 `<InfiniteScroll />` 컴포넌트를 사용하여 스크롤 이벤트 혹은 Intersection Observer로 확인해야 했다.
+- 가상 리스트에서는 이미 현재 렌더링 범위의 마지막 인덱스를 계산하고 있으므로, **`range.end`가 전체 아이템 끝에 가까워졌는지를 기준**으로 다음 페이지를 요청하면 된다.
+
+    ```typescript
+    useEffect(() => {
+        if (!items.length) return;
+        if (range.end < items.length - 1 - endReachedThreshold) return;
+
+        onEndReached?.();
+    }, [range.end, items.length, endReachedThreshold, onEndReached]);
+    ```
+
+- Virtuso 라이브러리도 동일한 원리로 `endReached()` 콜백을 실행해준다.
+    ```tsx
+    <Virtuoso /** ... */ endReached={loadMore} />
+    ```
+
+<br/>
+
+(2) 로딩 스피너를 어떻게 노출할까?
 
 - 하단의 로딩 스피너를 노출하는 것은, 아이템과 동일하게 빈 가상 컨테이너 안에서 자신의 위치를 정확히 지정해줘야 했으므로 별도의 `footer` 파라미터를 받아 처리하는 방식을 택했다.
 
-```typescript
-interface VirtualizedListProps {
-    footer?: {
-        height: number;
-        render: () => React.ReactElement;
-    } | null;
-}
-```
+    ```tsx
+    interface VirtualizedListProps {
+        footer?: {
+            height: number;
+            render: () => React.ReactElement;
+        } | null;
+    }
 
-- 그러나 Virtuso 같은 라이브러리의 경우 내부적으로 `distanceFromBottom`을 비교하여 onReachEnd 콜백을 인자로 받는다. 즉, 가상 리스트 컨테이너 안에서 무한 스크롤에 대한 관심사 처리도 함께 하는 것이다.
+    <VirtualizedList
+        /** ... */
+        footer={{
+            height: 64,
+            render: () => <Spinner />,
+        }}
+    />;
+    ```
 
-- tanstack-virtual과 같이 Headless로 제공하는 방향과 유사하다고 볼 수 있다. Virtuso처럼 하나의 라이브러리처럼 제공하는 것이 나을지, Headless로 훅처럼 제공하여 자유도를 높이는 게 나을지는 상황에 따라 다를 것이라고 생각한다. (개인적으로 나는 자유도가 높은 Headless 방식을 선호하는 편이다 @\_@;;)
+- Virtuso 라이브러리는 components에 Footer를 넣을 수 있다.
+
+    ```tsx
+    <VirtualizedList
+        components={{
+            Footer: () => <Spinner />,
+        }}
+    />
+    ```
+
+<br/>
+
+결국, Virtuso 라이브러리는 가상 리스트 컨테이너 안에서 무한 스크롤에 대한 관심사 처리도 함께 해준다. <br/>
+반면, tanstack-virtual은 Headless로 리스트 가상화에 대한 관심사만 처리하고, 나머지 처리는 사용자에게 위임한다.
 
 <br/>
 
@@ -197,3 +307,4 @@ interface VirtualizedListProps {
 
 <br/>
 <br/>
+````

@@ -1,6 +1,6 @@
 import MeasuredDiv from "@/components/MeasuredDiv";
 import type { Product } from "@/services/post";
-import { forwardRef, useCallback, useMemo, useState } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 
 interface VirtualizedListProps {
     items: Product[];
@@ -13,6 +13,8 @@ interface VirtualizedListProps {
         render: () => React.ReactElement;
     } | null;
     gap?: number;
+    endReachedThreshold?: number;
+    onEndReached?: () => void;
 }
 
 const VirtualizedList = forwardRef<HTMLDivElement, VirtualizedListProps>(
@@ -25,6 +27,8 @@ const VirtualizedList = forwardRef<HTMLDivElement, VirtualizedListProps>(
             renderItem,
             footer,
             gap = 16,
+            endReachedThreshold = overscan,
+            onEndReached,
         },
         ref,
     ) => {
@@ -66,6 +70,13 @@ const VirtualizedList = forwardRef<HTMLDivElement, VirtualizedListProps>(
         }, [scrollTop, items.length, offsets, containerHeight, overscan]);
 
         const visibleItems = items.slice(range.start, range.end + 1);
+
+        useEffect(() => {
+            if (!items.length) return;
+            if (range.end < items.length - 1 - endReachedThreshold) return;
+
+            onEndReached?.();
+        }, [range.end, items.length, endReachedThreshold, onEndReached]);
 
         const handleMeasure = useCallback((index: number, height: number) => {
             setHeights((prev) => {

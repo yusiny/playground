@@ -45,12 +45,6 @@ export const VList = ({
         fetchNextPage();
     }, [isLoading, isFetchingNextPage, hasNextPage, fetchNextPage]);
 
-    useInfiniteScroll({
-        ref: scrollRef,
-        disabled: !hasNextPage,
-        onLoadMore: loadMore,
-    });
-
     if (isLoading) {
         return (
             <div className="p-6 text-zinc-600">
@@ -81,6 +75,7 @@ export const VList = ({
                 renderItem={(product) => <ProductItem product={product} />}
                 gap={GAP}
                 overscan={OVERSCAN}
+                onEndReached={loadMore}
                 footer={
                     isFetchingNextPage
                         ? {
